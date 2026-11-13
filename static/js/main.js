@@ -45,7 +45,7 @@ function updateUI(state) {
     $('selection-actions').hidden = !state.selected.length;
     const isText = ['text', 'sticky'].includes(state.mode) || state.selected.some(object => ['i-text', 'textbox', 'text', 'sticky-note'].includes(object.type));
     $('font-property').hidden = !isText;
-    $('color-property').hidden = ['hand', 'erase'].includes(state.mode);
+    $('color-property').hidden = ['select', 'hand', 'erase'].includes(state.mode);
     $('stroke-property').hidden = isText || ['hand', 'erase'].includes(state.mode);
     $('fill-property').hidden = !['rect', 'ellipse'].includes(state.mode)
         && !state.selected.some(object => ['rect', 'ellipse', 'circle', 'triangle'].includes(object.type));
