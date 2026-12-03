@@ -44,9 +44,10 @@ function updateUI(state) {
     $('redo-button').disabled = !state.redo;
     $('selection-actions').hidden = !state.selected.length;
     const isText = ['text', 'sticky'].includes(state.mode) || state.selected.some(object => ['i-text', 'textbox', 'text', 'sticky-note'].includes(object.type));
+    const hideColorAndStroke = ['select', 'hand', 'erase'].includes(state.mode);
     $('font-property').hidden = !isText;
-    $('color-property').hidden = ['hand', 'erase'].includes(state.mode);
-    $('stroke-property').hidden = isText || ['hand', 'erase'].includes(state.mode);
+    $('color-property').hidden = hideColorAndStroke;
+    $('stroke-property').hidden = isText || hideColorAndStroke;
     $('fill-property').hidden = !['rect', 'ellipse'].includes(state.mode)
         && !state.selected.some(object => ['rect', 'ellipse', 'circle', 'triangle'].includes(object.type));
     $('color-picker').value = state.color;
@@ -217,7 +218,7 @@ function bindUI() {
         const file = event.target.files[0];
         try {
             if (!file) return;
-            if (file.size > 20 * 1024 * 1024) throw new Error('Размер файла доски должен быть меньше 20 МБ.');
+            if (file.size > 4 * 1024 * 1024) throw new Error('Размер файла доски должен быть меньше 4 МБ.');
             let parsed;
             try { parsed = JSON.parse(await file.text()); }
             catch { throw new Error('Не удалось прочитать JSON. Проверьте файл доски.'); }
