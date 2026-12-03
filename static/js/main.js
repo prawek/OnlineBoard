@@ -3,6 +3,7 @@ import { BoardSync } from './sync.js';
 import { icon, renderIcons } from './icons.js';
 import { readPreference, writePreference } from './storage.js';
 import { validateImport } from './document.js';
+import { MAX_DOCUMENT_BYTES } from './limits.js';
 
 const $ = id => document.getElementById(id);
 renderIcons();
@@ -66,11 +67,17 @@ function updateUI(state) {
 }
 
 function scheduleReconcile() {
-    if (!needsReconcile || !ready) return;
+    if (!needsReconcile || !ready || editor.busy) return;
     clearTimeout(reconcileTimer);
     reconcileTimer = setTimeout(() => {
-        if (!editor.busy) { needsReconcile = false; sync.refresh(); }
-    }, 120);
+        showDocument(sync.document).catch(error => toast(error.message));
+    }, 0);
+}
+
+async function showDocument(document) {
+    if (editor.busy) { needsReconcile = true; return; }
+    needsReconcile = false;
+    await editor.load(document, { incremental: true });
 }
 
 function applyTheme(theme) {
@@ -144,7 +151,7 @@ async function run(action) {
     closeMenus();
     try {
         if (action === 'export-json') {
-            download(new Blob([JSON.stringify(editor.snapshot(), null, 2)], { type: 'application/json' }), 'json');
+            download(new Blob([JSON.stringify(editor.snapshot())], { type: 'application/json' }), 'json');
             toast('Копия доски сохранена в JSON');
         } else if (action === 'export-png') {
             download(await editor.exportPNG(), 'png');
@@ -218,7 +225,8 @@ function bindUI() {
         const file = event.target.files[0];
         try {
             if (!file) return;
-            if (file.size > 4 * 1024 * 1024) throw new Error('Размер файла доски должен быть меньше 4 МБ.');
+            // A formatted JSON file can take more space than the stored document.
+            if (file.size > 2 * MAX_DOCUMENT_BYTES) throw new Error('Файл JSON слишком большой.');
             let parsed;
             try { parsed = JSON.parse(await file.text()); }
             catch { throw new Error('Не удалось прочитать JSON. Проверьте файл доски.'); }
@@ -341,14 +349,11 @@ async function start() {
     $('busy-overlay').hidden = false;
     if (!globalThis.fabric) throw new Error('Не удалось загрузить библиотеку холста. Проверьте static/vendor.');
     editor = new BoardEditor({
-        onChange: (mutation, document) => sync.enqueue(mutation, document),
+        onChange: mutation => sync.enqueue(mutation),
         onUI: updateUI, onIdle: scheduleReconcile, onError: toast,
     });
     sync = new BoardSync({
-        onDocument: async document => {
-            if (editor.busy) { needsReconcile = true; return; }
-            await editor.load(document);
-        }, onStatus: status, onError: toast,
+        onDocument: showDocument, onStatus: status, onError: toast,
     });
     await sync.start();
     ready = true;

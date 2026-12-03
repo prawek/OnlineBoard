@@ -1,6 +1,8 @@
 /** IndexedDB holds large images; a synchronous mirror protects small edits on reload. */
 import { uid } from './document.js';
 
+const MIRROR_LIMIT = 1_800_000;
+
 export function readPreference(key, fallback) {
     try { return JSON.parse(localStorage.getItem(`online-board:${key}`)) ?? fallback; }
     catch { return fallback; }
@@ -19,6 +21,7 @@ export class LocalCache {
         } catch { this.clientId = uid(); }
         this.key = `online-board:recovery:${this.clientId}`;
         this.onError = onError;
+        this.objectSizes = new WeakMap();
         this.database = new Promise(resolve => {
             if (!globalThis.indexedDB) return resolve(null);
             const request = indexedDB.open('online-board', 1);
@@ -44,12 +47,26 @@ export class LocalCache {
         });
     }
 
+    fitsMirror(objects) {
+        let length = 0;
+        for (const object of objects) {
+            let size = this.objectSizes.get(object);
+            if (size === undefined) {
+                size = JSON.stringify(object).length;
+                this.objectSizes.set(object, size);
+            }
+            length += size + 1;
+            if (length >= MIRROR_LIMIT) return false;
+        }
+        return true;
+    }
+
     write(document, outbox) {
         const value = { document, outbox: [...outbox], savedAt: Date.now() };
         let mirrored = false;
         try {
-            const encoded = JSON.stringify(value);
-            if (encoded.length < 1800000) {
+            const encoded = this.fitsMirror(document.objects) ? JSON.stringify(value) : null;
+            if (encoded && encoded.length < MIRROR_LIMIT) {
                 localStorage.setItem(this.key, encoded);
                 mirrored = true;
             } else localStorage.removeItem(this.key);
