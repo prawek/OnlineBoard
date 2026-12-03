@@ -119,7 +119,10 @@ python -m playwright install chromium
 python -m unittest discover -s tests -p test_browser.py -v
 ```
 
-Если Chromium уже установлен, задайте путь к нему через `BROWSER_EXECUTABLE`.
+В Windows тесты используют Google Chrome, если он установлен по стандартному пути.
+Другой браузер на Chromium можно указать через `BROWSER_EXECUTABLE`. Если Chrome
+или указанный браузер не найден, тесты запускают Chromium из Playwright.
+Тестовый сервер работает на порту 5067. Снимки сохраняются в `test-results/`.
 Python нужен только для этих тестов и экспорта старой SQLite.
 
 Документация платформ: [Netlify Functions](https://docs.netlify.com/build/functions/overview/),
