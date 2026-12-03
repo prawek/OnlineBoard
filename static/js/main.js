@@ -91,7 +91,7 @@ applyTheme(readPreference('theme', 'light'));
 const gridVisible = readPreference('grid', true);
 function updateGrid(visible) {
     $('board-container').classList.toggle('show-grid', visible);
-    $('grid-toggle').innerHTML = `${icon('grid')}${visible ? 'Скрыть' : 'Показать'} сетку`;
+    $('grid-toggle').innerHTML = `${icon(visible ? 'eye-off' : 'eye')}${visible ? 'Скрыть' : 'Показать'} сетку`;
     $('grid-toggle').setAttribute('aria-pressed', visible);
     writePreference('grid', visible);
 }
@@ -100,7 +100,7 @@ updateGrid(gridVisible);
 function updateGridStyle(style) {
     const gridStyle = style === 'lines' ? 'lines' : 'dots';
     $('board-container').dataset.gridStyle = gridStyle;
-    $('grid-style-toggle').innerHTML = `${icon('grid')}Сетка: ${gridStyle === 'lines' ? 'линии' : 'точки'}`;
+    $('grid-style-toggle').innerHTML = `${icon(`grid-${gridStyle}`)}Сетка: ${gridStyle === 'lines' ? 'линии' : 'точки'}`;
     $('grid-style-toggle').setAttribute('aria-pressed', gridStyle === 'lines');
     $('grid-style-toggle').title = gridStyle === 'lines' ? 'Переключить на точки' : 'Переключить на обычную сетку';
     writePreference('grid-style', gridStyle);
