@@ -59,7 +59,7 @@
             <button class="tool-button" data-tool="rect" title="Прямоугольник (R)" aria-label="Прямоугольник" aria-pressed="false"><span data-icon="square"></span><kbd>R</kbd></button>
             <button class="tool-button" data-tool="ellipse" title="Эллипс (O)" aria-label="Эллипс" aria-pressed="false"><span data-icon="circle"></span><kbd>O</kbd></button>
             <button class="tool-button" data-tool="line" title="Линия (L)" aria-label="Линия" aria-pressed="false"><span data-icon="line"></span><kbd>L</kbd></button>
-            <button class="tool-button" id="image-button" title="Изображение (I / Ctrl+V)" aria-label="Добавить изображение"><span data-icon="image"></span><kbd>I</kbd></button>
+            <button class="tool-button" id="file-button" title="Файл (I)" aria-label="Добавить файл"><span data-icon="paperclip"></span><kbd>I</kbd></button>
             <button class="tool-button" data-tool="erase" title="Ластик (E)" aria-label="Ластик" aria-pressed="false"><span data-icon="eraser"></span><kbd>E</kbd></button>
             <span class="rail-divider"></span>
             <button class="tool-button" id="undo-button" title="Отменить (Ctrl+Z)" aria-label="Отменить" disabled><span data-icon="undo"></span></button>
@@ -108,12 +108,12 @@
                 <button class="icon-button" id="fit-button" title="Показать всю доску (Shift+1)" aria-label="Показать всю доску"><span data-icon="scan"></span></button>
             </div>
         </footer>
-        <div id="drop-overlay" class="drop-overlay" hidden><span data-icon="upload"></span><strong>Отпустите изображение здесь</strong><span>PNG, JPG, WebP или GIF · до 2 МБ</span></div>
+        <div id="drop-overlay" class="drop-overlay" hidden><span data-icon="upload"></span><strong>Отпустите файлы здесь</strong><span>PDF, PNG, JPG, WebP или GIF</span></div>
         <div id="busy-overlay" class="busy-overlay" hidden><span class="spinner"></span><span>Загружаем доску…</span></div>
         <div id="toast" class="toast" role="status" hidden></div>
     </main>
 
-    <input type="file" id="image-upload" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+    <input type="file" id="file-upload" accept=".pdf,application/pdf,image/png,image/jpeg,image/webp,image/gif" multiple hidden>
     <input type="file" id="board-upload" accept=".json,application/json" hidden>
     <dialog id="help-dialog" class="modal">
         <div class="modal-header"><div><span class="eyebrow">ВСЁ ПОД РУКОЙ</span><h2>Горячие клавиши</h2></div><button class="icon-button" data-close-dialog aria-label="Закрыть"><span data-icon="close"></span></button></div>
@@ -124,6 +124,7 @@
             <div><dt>Масштаб</dt><dd>Колесо мыши / жест двумя пальцами</dd></div>
             <div><dt>Дублировать</dt><dd><kbd>Ctrl</kbd> <kbd>D</kbd></dd></div>
             <div><dt>Копировать / вырезать</dt><dd><kbd>Ctrl</kbd> <kbd>C</kbd> / <kbd>X</kbd></dd></div>
+            <div><dt>Добавить файлы</dt><dd><kbd>I</kbd></dd></div>
             <div><dt>Вставить изображение / текст</dt><dd><kbd>Ctrl</kbd> <kbd>V</kbd></dd></div>
             <div><dt>Удалить выбранное</dt><dd><kbd>Delete</kbd></dd></div>
             <div><dt>Показать все объекты</dt><dd><kbd>Shift</kbd> <kbd>1</kbd></dd></div>

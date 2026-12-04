@@ -2,11 +2,24 @@
 import { applyMutation, diff, EMPTY_DOCUMENT, hasChanges, History, mutationFromChange, SERIALIZED_PROPERTIES, uid } from './document.js';
 import { readPreference, writePreference } from './storage.js';
 import { registerStickyNote } from './sticky-note.js';
-import { MAX_DOCUMENT_OBJECTS } from './limits.js';
+import { MAX_DOCUMENT_BYTES, MAX_DOCUMENT_MIB, MAX_DOCUMENT_OBJECTS } from './limits.js';
+import { renderPdfPages } from './pdf.js';
 
 const TEXT_TYPES = new Set(['text', 'i-text', 'textbox', 'sticky-note']);
 const SHAPE_TOOLS = new Set(['rect', 'ellipse', 'line']);
+const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+function readImage(file) {
+    if (!IMAGE_TYPES.has(file.type)) throw new Error('Выберите PDF или изображение PNG, JPG, WebP или GIF.');
+    if (file.size > 2 * 1024 * 1024) throw new Error('Размер изображения должен быть меньше 2 МБ.');
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error('Не удалось прочитать изображение.'));
+        reader.readAsDataURL(file);
+    });
+}
 
 export class BoardEditor {
     constructor({ onChange, onUI, onIdle, onError }) {
@@ -460,28 +473,45 @@ export class BoardEditor {
         this.emitUI();
     }
 
-    async addImage(file, point) {
-        if (!file || !['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.type)) {
-            throw new Error('Выберите изображение PNG, JPG, WebP или GIF.');
+    async addFiles(files, point = this.center()) {
+        const board = this.snapshot();
+        const sizeError = `Доска превышает ограничение в ${MAX_DOCUMENT_MIB} МБ.`;
+        let availableBytes = MAX_DOCUMENT_BYTES - new Blob([JSON.stringify(board)]).size;
+        let order = this.nextOrder();
+        const images = [];
+        let left;
+        let top;
+        for (const file of files) {
+            const availableObjects = MAX_DOCUMENT_OBJECTS - board.objects.length - images.length;
+            if (availableObjects < 1) throw new Error(`На доске может быть не более ${MAX_DOCUMENT_OBJECTS} объектов.`);
+            const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+            const sources = isPdf ? renderPdfPages(file, availableObjects) : [await readImage(file)];
+            for await (const source of sources) {
+                availableBytes -= source.length;
+                if (availableBytes < 0) throw new Error(sizeError);
+                const image = await new Promise((resolve, reject) => {
+                    fabric.Image.fromURL(source, (object, error) => {
+                        if (error || !object) reject(new Error('Не удалось открыть изображение.'));
+                        else resolve(object);
+                    });
+                });
+                if (image.width * image.height > 40_000_000) throw new Error('Изображение слишком большое: максимум 40 мегапикселей.');
+                image.scale(Math.min(1, 600 / image.width, 500 / image.height));
+                left ??= point.x - image.getScaledWidth() / 2;
+                top ??= point.y - image.getScaledHeight() / 2;
+                image.set({ id: uid(), order: order++, left, top });
+                left += image.getScaledWidth() + 24;
+                images.push(image);
+            }
         }
-        if (file.size > 2 * 1024 * 1024) throw new Error('Размер изображения должен быть меньше 2 МБ.');
-        const source = await new Promise((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => resolve(reader.result);
-            reader.onerror = () => reject(new Error('Не удалось прочитать изображение.'));
-            reader.readAsDataURL(file);
-        });
-        const image = await new Promise((resolve, reject) => {
-            fabric.Image.fromURL(source, (object, error) => error ? reject(new Error('Не удалось открыть изображение.')) : resolve(object));
-        });
-        if (image.width * image.height > 40_000_000) throw new Error('Изображение слишком большое: максимум 40 мегапикселей.');
-        const scale = Math.min(1, 600 / image.width, 500 / image.height);
-        image.scale(scale);
-        const center = point || this.center();
-        image.set({ left: center.x - image.getScaledWidth() / 2, top: center.y - image.getScaledHeight() / 2 });
+        if (!images.length) return;
+        board.objects.push(...images.map(image => image.toObject(SERIALIZED_PROPERTIES)));
+        if (new Blob([JSON.stringify(board)]).size > MAX_DOCUMENT_BYTES) throw new Error(sizeError);
+
         this.setMode('select');
-        this.addObject(image);
-        this.canvas.setActiveObject(image);
+        this.canvas.discardActiveObject();
+        this.canvas.add(...images);
+        this.canvas.setActiveObject(images.length === 1 ? images[0] : new fabric.ActiveSelection(images, { canvas: this.canvas }));
         this.commit();
     }
 

@@ -332,7 +332,7 @@ class BrowserTest(unittest.TestCase):
     def test_images_persist_and_delete_undo_restores_them(self):
         page = self.page
         png = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=')
-        page.locator('#image-upload').set_input_files({'name': 'pixel.png', 'mimeType': 'image/png', 'buffer': png})
+        page.locator('#file-upload').set_input_files({'name': 'pixel.png', 'mimeType': 'image/png', 'buffer': png})
         self.count(1)
         self.saved()
         self.assertTrue(api()['objects'][0]['src'].startswith('data:image/png;base64,'))
@@ -345,6 +345,74 @@ class BrowserTest(unittest.TestCase):
         page.keyboard.press('Control+z')
         self.count(1)
         self.saved()
+
+    def test_pdf_import_preserves_page_order_and_accepts_file_drops(self):
+        page = self.page
+        source = self.context.new_page()
+        try:
+            source.set_content('''<style>
+                @page { size: 300px 400px; margin: 0 }
+                body { margin: 0 }
+                section { height: 400px; background: #e22 }
+                section + section { break-before: page; background: #22e }
+            </style><section>Page 1</section><section>Page 2</section>''')
+            pdf = source.pdf(prefer_css_page_size=True, print_background=True)
+        finally:
+            source.close()
+        file = {'name': 'pages.pdf', 'mimeType': 'application/pdf', 'buffer': pdf}
+
+        with page.expect_file_chooser() as chooser:
+            page.get_by_role('button', name='Добавить файл').click()
+        chooser.value.set_files(file)
+        self.count(2)
+        self.saved()
+        first, second = api()['objects']
+        self.assertEqual([first['type'], second['type']], ['image', 'image'])
+        self.assertEqual(first['top'], second['top'])
+        self.assertGreater(second['left'], first['left'] + first['width'] * first['scaleX'])
+        page.wait_for_function('''([first, second]) => {
+            const canvas = document.querySelector('.lower-canvas');
+            const context = canvas.getContext('2d');
+            const color = image => context.getImageData(
+                (image.left + image.width * image.scaleX / 2) * devicePixelRatio,
+                (image.top + image.height * image.scaleY / 2) * devicePixelRatio, 1, 1
+            ).data;
+            return color(first)[0] > 180 && color(first)[2] < 60
+                && color(second)[2] > 180 && color(second)[0] < 60;
+        }''', arg=[first, second])
+
+        page.keyboard.press('Control+z')
+        self.count(0)
+        page.keyboard.press('Control+y')
+        self.count(2)
+        self.saved()
+
+        page.locator('#file-upload').set_input_files([file, {
+            'name': 'broken.pdf', 'mimeType': 'application/pdf', 'buffer': b'invalid PDF',
+        }])
+        expect(page.locator('#toast')).to_have_text('Не удалось открыть PDF.')
+        self.count(2)
+
+        page.locator('#zoom-in').click()
+        transfer = page.evaluate_handle('''base64 => {
+            const files = new DataTransfer();
+            const bytes = Uint8Array.from(atob(base64), char => char.charCodeAt(0));
+            files.items.add(new File([bytes], 'pages.PDF'));
+            return files;
+        }''', base64.b64encode(pdf).decode())
+        canvas = page.locator('.upper-canvas')
+        canvas.dispatch_event('dragenter', {'dataTransfer': transfer})
+        expect(page.locator('#drop-overlay')).to_be_visible()
+        canvas.dispatch_event('drop', {'dataTransfer': transfer, 'clientX': 350, 'clientY': 400})
+        expect(page.locator('#drop-overlay')).to_be_hidden()
+        self.count(4)
+        self.saved()
+        dropped = api()['objects'][2]
+        self.assertAlmostEqual(dropped['left'] + dropped['width'] * dropped['scaleX'] / 2, (350 + 144) / 1.2, delta=1)
+        self.assertAlmostEqual(dropped['top'] + dropped['height'] * dropped['scaleY'] / 2, (400 + 100) / 1.2, delta=1)
+        page.reload()
+        expect(page.locator('#busy-overlay')).to_be_hidden()
+        self.count(4)
 
     def test_sticky_note_editing_copy_paste_and_nudge(self):
         page = self.page

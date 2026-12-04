@@ -33,6 +33,7 @@ let sync;
 let reconcileTimer;
 let needsReconcile = false;
 let ready = false;
+let importingFiles = false;
 
 function updateUI(state) {
     document.querySelectorAll('[data-tool]').forEach(button => {
@@ -67,7 +68,7 @@ function updateUI(state) {
 }
 
 function scheduleReconcile() {
-    if (!needsReconcile || !ready || editor.busy) return;
+    if (!needsReconcile || !ready || editor.busy || importingFiles) return;
     clearTimeout(reconcileTimer);
     reconcileTimer = setTimeout(() => {
         showDocument(sync.document).catch(error => toast(error.message));
@@ -75,7 +76,7 @@ function scheduleReconcile() {
 }
 
 async function showDocument(document) {
-    if (editor.busy) { needsReconcile = true; return; }
+    if (editor.busy || importingFiles) { needsReconcile = true; return; }
     needsReconcile = false;
     await editor.load(document, { incremental: true });
 }
@@ -145,6 +146,27 @@ function download(blob, extension) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+async function importFiles(files, point) {
+    if (!files.length || editor.loading || importingFiles) return;
+    importingFiles = true;
+    const overlay = $('busy-overlay');
+    const label = overlay.lastElementChild;
+    const originalLabel = label.textContent;
+    label.textContent = 'Импортируем файлы…';
+    overlay.hidden = false;
+    try {
+        if (editor.editing) editor.canvas.getActiveObject().exitEditing();
+        await editor.addFiles(files, point);
+    } catch (error) {
+        toast(error.message);
+    } finally {
+        overlay.hidden = true;
+        label.textContent = originalLabel;
+        importingFiles = false;
+        scheduleReconcile();
+    }
+}
+
 async function run(action) {
     if (!ready || editor.loading) return;
     if (editor.editing) editor.canvas.getActiveObject().exitEditing();
@@ -168,7 +190,7 @@ function bindUI() {
     document.querySelectorAll('[data-tool]').forEach(button => button.addEventListener('click', () => editor.setMode(button.dataset.tool)));
     document.querySelectorAll('[data-color]').forEach(button => button.addEventListener('click', () => editor.setColor(button.dataset.color)));
     document.querySelectorAll('[data-action]').forEach(button => button.addEventListener('click', () => run(button.dataset.action)));
-    $('image-button').addEventListener('click', () => $('image-upload').click());
+    $('file-button').addEventListener('click', () => $('file-upload').click());
     $('color-picker').addEventListener('input', event => editor.setColor(event.target.value));
     // One history entry per slider gesture, rather than one for every pixel.
     $('stroke-width').addEventListener('input', event => {
@@ -216,10 +238,10 @@ function bindUI() {
     document.addEventListener('click', event => {
         if (!event.target.closest('.dropdown-anchor')) closeMenus();
     });
-    $('image-upload').addEventListener('change', async event => {
-        try { if (event.target.files[0]) await editor.addImage(event.target.files[0]); }
-        catch (error) { toast(error.message); }
-        finally { event.target.value = ''; }
+    $('file-upload').addEventListener('change', event => {
+        const files = [...event.target.files];
+        event.target.value = '';
+        void importFiles(files);
     });
     $('board-upload').addEventListener('change', async event => {
         const file = event.target.files[0];
@@ -247,7 +269,7 @@ function bindKeyboard() {
     const shortcuts = { KeyV: 'select', KeyH: 'hand', KeyP: 'draw', KeyT: 'text', KeyN: 'sticky',
         KeyR: 'rect', KeyO: 'ellipse', KeyL: 'line', KeyE: 'erase' };
     window.addEventListener('keydown', event => {
-        if (!ready || editor.loading) return;
+        if (!ready || editor.loading || importingFiles) return;
         if (document.querySelector('dialog[open]')) return;
         if (event.code === 'Escape') {
             closeMenus();
@@ -285,7 +307,7 @@ function bindKeyboard() {
             event.preventDefault(); editor.fit();
         } else if (!command && !event.altKey) {
             if (shortcuts[event.code]) { event.preventDefault(); editor.setMode(shortcuts[event.code]); }
-            else if (event.code === 'KeyI') $('image-upload').click();
+            else if (event.code === 'KeyI') $('file-upload').click();
             else if (event.code === 'Equal' || event.code === 'NumpadAdd') editor.zoom(editor.canvas.getZoom() * 1.2);
             else if (event.code === 'Minus' || event.code === 'NumpadSubtract') editor.zoom(editor.canvas.getZoom() / 1.2);
             else if (event.key === '?') $('help-dialog').showModal();
@@ -295,7 +317,7 @@ function bindKeyboard() {
         if (event.code === 'Space' && editor.space) editor.setSpace(false);
     });
     const copy = event => {
-        if (!ready || isInput(event.target) || editor.editing || document.querySelector('dialog[open]')) return;
+        if (!ready || importingFiles || isInput(event.target) || editor.editing || document.querySelector('dialog[open]')) return;
         const objects = editor.copySelection();
         if (!objects.length || !event.clipboardData) return;
         event.preventDefault();
@@ -306,7 +328,7 @@ function bindKeyboard() {
     window.addEventListener('copy', copy);
     window.addEventListener('cut', copy);
     window.addEventListener('paste', async event => {
-        if (!ready || isInput(event.target) || editor.editing || document.querySelector('dialog[open]')) return;
+        if (!ready || importingFiles || isInput(event.target) || editor.editing || document.querySelector('dialog[open]')) return;
         const image = [...(event.clipboardData?.items || [])].find(item => item.type.startsWith('image/'));
         try {
             const boardData = event.clipboardData?.getData('application/x-online-board');
@@ -314,7 +336,11 @@ function bindKeyboard() {
                 event.preventDefault();
                 const data = validateImport(JSON.parse(boardData));
                 await editor.pasteObjects(data.objects);
-            } else if (image) { event.preventDefault(); await editor.addImage(image.getAsFile()); }
+            } else if (image) {
+                event.preventDefault();
+                const file = image.getAsFile();
+                if (file) await importFiles([file]);
+            }
             else {
                 const text = event.clipboardData?.getData('text/plain');
                 if (text) { event.preventDefault(); editor.addText(editor.center(), false, text.slice(0, 50000)); }
@@ -337,11 +363,8 @@ function bindDrop() {
     window.addEventListener('drop', async event => {
         event.preventDefault(); depth = 0; $('drop-overlay').hidden = true;
         if (!ready || editor.loading || document.querySelector('dialog[open]')) return;
-        const file = event.dataTransfer?.files[0];
-        if (!file) return;
-        const point = editor.canvas.getPointer(event);
-        try { await editor.addImage(file, point); }
-        catch (error) { toast(error.message); }
+        const files = [...(event.dataTransfer?.files || [])];
+        await importFiles(files, editor.canvas.getPointer(event));
     });
 }
 

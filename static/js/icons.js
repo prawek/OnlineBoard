@@ -8,6 +8,7 @@ const paths = {
     circle: '<circle cx="12" cy="12" r="8"/>',
     line: '<path d="m5 19 14-14"/><circle cx="5" cy="19" r="1"/><circle cx="19" cy="5" r="1"/>',
     image: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
+    paperclip: '<path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.2-9.19a4 4 0 0 1 5.65 5.66l-9.2 9.19a2 2 0 0 1-2.82-2.83l8.49-8.48"/>',
     eraser: '<path d="m13 4 7 7a2 2 0 0 1 0 3l-7 7H8l-5-5a2 2 0 0 1 0-3l7-9a2 2 0 0 1 3 0ZM7 9l9 9M13 21h8"/>',
     undo: '<path d="m8 4-5 5 5 5M3 9h11a6 6 0 0 1 0 12h-2"/>',
     redo: '<path d="m16 4 5 5-5 5m5-5H10a6 6 0 0 0 0 12h2"/>',
