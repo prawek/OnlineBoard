@@ -18,7 +18,14 @@ const paths = {
     upload: '<path d="M12 16V4m-4 4 4-4 4 4M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
     'chevron-down': '<path d="m6 9 6 6 6-6"/>',
     more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
-    grid: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 3v18m6-18v18M3 9h18M3 15h18"/>',
+    eye: '<path d="M2 12c2.5-4 6-6 10-6s7.5 2 10 6c-2.5 4-6 6-10 6S4.5 16 2 12Z"/><circle cx="12" cy="12" r="2.8"/>',
+    'eye-off': '<path d="M10 6.2C15 5 19.5 8 22 12c-1 1.6-2.2 2.9-3.6 3.9M6.1 7.8C4.5 8.8 3.2 10.2 2 12c2.5 4 6 6 10 6 1.4 0 2.7-.2 3.9-.7M10 10a2.8 2.8 0 0 0 4 4M3 3l18 18"/>',
+    'grid-dots': `<g fill="currentColor" stroke="none">
+        <circle cx="5" cy="5" r="1.6"/><circle cx="12" cy="5" r="1.6"/><circle cx="19" cy="5" r="1.6"/>
+        <circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>
+        <circle cx="5" cy="19" r="1.6"/><circle cx="12" cy="19" r="1.6"/><circle cx="19" cy="19" r="1.6"/>
+    </g>`,
+    'grid-lines': '<path d="M8 4v16m8-16v16M4 8h16M4 16h16"/>',
     trash: '<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>',
     layers: '<path d="m12 3 10 6-10 6L2 9l10-6ZM2 13l10 6 10-6M2 17l10 6 10-6"/>',
     sliders: '<path d="M4 7h8m4 0h4M4 17h2m4 0h10"/><circle cx="14" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',

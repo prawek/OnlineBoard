@@ -18,14 +18,12 @@
         </div>
 
         <header class="topbar panel">
-            <a class="brand" href="/" aria-label="Online Board"><span class="brand-mark"><i></i><i></i><i></i><i></i></span></a>
-            <span class="header-divider"></span>
+            <a class="brand" href="/" aria-label="Online Board"><img src="/static/favicon.svg" alt="" width="34" height="34"></a>
             <div class="document-info">
                 <input id="board-title" class="board-title" value="Моя доска" maxlength="100" aria-label="Название доски" autocomplete="off">
                 <span id="save-status" class="save-status" role="status"><span class="status-dot"></span><span>Загрузка доски…</span></span>
             </div>
             <div class="header-actions">
-                <span class="workspace-label"><span data-icon="layers"></span>Пространство для идей</span>
                 <button class="icon-button" id="theme-toggle" title="Сменить тему" aria-label="Сменить тему"><span data-icon="moon"></span></button>
                 <button class="icon-button" id="help-button" title="Горячие клавиши (?)" aria-label="Горячие клавиши"><span data-icon="help"></span></button>
                 <span class="header-divider desktop-only"></span>
@@ -42,8 +40,8 @@
                 <div class="dropdown-anchor">
                     <button id="more-toggle" class="icon-button" aria-label="Действия с доской" title="Действия с доской" aria-expanded="false" aria-controls="more-menu"><span data-icon="more"></span></button>
                     <div id="more-menu" class="dropdown panel" hidden>
-                        <button id="grid-toggle" aria-pressed="true"><span data-icon="grid"></span>Скрыть сетку</button>
-                        <button id="grid-style-toggle" aria-pressed="false"><span data-icon="grid"></span>Сетка: точки</button>
+                        <button id="grid-toggle" aria-pressed="true"><span data-icon="eye-off"></span>Скрыть сетку</button>
+                        <button id="grid-style-toggle" aria-pressed="false"><span data-icon="grid-dots"></span>Сетка: точки</button>
                         <div class="menu-divider"></div>
                         <button data-action="clear" class="danger"><span data-icon="trash"></span>Очистить доску</button>
                     </div>

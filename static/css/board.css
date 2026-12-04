@@ -160,7 +160,7 @@ svg {
 }
 
 .topbar {
-    height: 76px;
+    height: 56px;
     position: absolute;
     z-index: 20;
     top: 18px;
@@ -168,36 +168,20 @@ svg {
     right: 20px;
     display: flex;
     align-items: center;
-    gap: 22px;
+    gap: 14px;
     padding: 0 20px 0 16px;
     border-radius: 16px;
 }
 
 .brand {
-    display: flex;
-    text-decoration: none;
+    flex-shrink: 0;
 }
 
-.brand-mark {
-    width: 40px;
-    height: 40px;
-    padding: 11px;
-    background: #7762e8;
-    border-radius: 12px;
-    display: grid;
-    grid-template-columns: repeat(2,7px);
-    grid-template-rows: repeat(2,7px);
-    gap: 4px;
+.brand img {
+    display: block;
+    width: 34px;
+    height: auto;
     transform: rotate(-3deg);
-}
-
-.brand-mark i {
-    background: white;
-    border-radius: 2px;
-}
-
-.brand-mark i:last-child {
-    opacity: .5;
 }
 
 .header-divider {
@@ -261,20 +245,6 @@ svg {
     display: flex;
     align-items: center;
     gap: 8px;
-}
-
-.workspace-label {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-right: 24px;
-    font-size: 12px;
-    color: var(--muted);
-}
-
-.workspace-label svg {
-    width: 16px;
-    height: 16px;
 }
 
 .icon-button {
@@ -393,7 +363,7 @@ svg {
 .toolrail {
     position: absolute;
     left: 20px;
-    top: 118px;
+    top: 98px;
     z-index: 10;
     display: flex;
     flex-direction: column;
@@ -453,7 +423,7 @@ svg {
 
 .properties {
     position: absolute;
-    top: 118px;
+    top: 98px;
     right: 20px;
     width: 168px;
     padding: 14px 14px 2px;
@@ -858,12 +828,6 @@ kbd {
     }
 }
 
-@media(max-width:1200px) {
-    .workspace-label {
-        display: none;
-    }
-}
-
 @media(max-width:960px) {
     .properties {
         right: 14px;
@@ -881,14 +845,13 @@ kbd {
     .topbar {
         left: 14px;
         right: 14px;
-        gap: 15px;
     }
 }
 
 @media(max-height:800px) and (min-width:701px) {
     .toolrail {
         gap: 0;
-        top: 106px;
+        top: 86px;
         padding: 4px;
     }
     .tool-button {
@@ -899,39 +862,34 @@ kbd {
         margin: 4px 0;
     }
     .properties {
-        top: 106px;
+        top: 86px;
     }
 }
 
 @media(max-width:700px) {
     .topbar {
-        height: 64px;
+        height: 50px;
         top: 10px;
         left: 10px;
         right: 10px;
         border-radius: 13px;
         padding: 0 10px;
-        gap: 10px;
+        gap: 8px;
     }
-    .brand-mark {
-        height: 33px;
-        width: 33px;
-        padding: 8px;
-        gap: 3px;
-        grid-template-columns: repeat(2,7px);
-        grid-template-rows: repeat(2,7px);
-        border-radius: 9px;
-    }
-    .topbar>.header-divider {
-        display: none;
+    .brand img {
+        width: 28px;
     }
     .board-title {
         width: 170px;
         max-width: 35vw;
         font-size: 14px;
+        line-height: 16px;
+        padding-bottom: 2px;
     }
     .save-status {
         font-size: 9px;
+        line-height: 10px;
+        white-space: normal;
     }
     .header-actions {
         gap: 1px;
@@ -994,7 +952,7 @@ kbd {
         margin: 0 2px;
     }
     .properties {
-        top: 88px;
+        top: 74px;
         right: 10px;
         width: 145px;
         padding: 12px 12px 2px;
@@ -1105,11 +1063,6 @@ kbd {
     }
     .board-title {
         max-width: 30vw;
-    }
-    .brand-mark {
-        width: 30px;
-        height: 30px;
-        padding: 7px;
     }
     .properties .custom-color {
         margin-top: 9px;

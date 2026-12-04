@@ -1,4 +1,6 @@
 /** Pure document operations, also used by undo/redo and offline reconciliation. */
+import { MAX_DOCUMENT_BYTES, MAX_DOCUMENT_MIB, MAX_DOCUMENT_OBJECTS } from './limits.js';
+
 export const EMPTY_DOCUMENT = { schemaVersion: 1, title: 'Моя доска', objects: [], revision: 0 };
 export const SERIALIZED_PROPERTIES = ['id', 'kind', 'order'];
 
@@ -44,12 +46,21 @@ export function mutationFromChange(change, direction = 'after') {
 }
 
 export function applyMutation(document, mutation) {
+    return applyMutations(document, [mutation]);
+}
+
+export function applyMutations(document, mutations) {
+    if (!mutations.length) return document;
     const objects = new Map(document.objects.map(object => [object.id, object]));
-    (mutation.remove || []).forEach(id => objects.delete(id));
-    (mutation.upsert || []).forEach(object => objects.set(object.id, object));
+    let title = document.title;
+    for (const mutation of mutations) {
+        (mutation.remove || []).forEach(id => objects.delete(id));
+        (mutation.upsert || []).forEach(object => objects.set(object.id, object));
+        title = mutation.title ?? title;
+    }
     return {
         ...document,
-        ...(mutation.title !== undefined ? { title: mutation.title } : {}),
+        title,
         objects: [...objects.values()].sort((a, b) => (a.order || 0) - (b.order || 0)),
     };
 }
@@ -103,12 +114,10 @@ function validateShape(value) {
     }
 }
 
-export function validateImport(data) {
-    if (new TextEncoder().encode(JSON.stringify(data)).length > 4 * 1024 * 1024) {
-        throw new Error('Доска превышает ограничение в 4 МБ.');
-    }
-    if (!data || data.schemaVersion !== 1 || !Array.isArray(data.objects) || data.objects.length > 3000) {
-        throw new Error('Выберите JSON-файл доски, сохранённый через «Экспорт».');
+export function validateBoardObjects(objects) {
+    if (!Array.isArray(objects)) throw new Error('Файл содержит некорректные объекты.');
+    if (objects.length > MAX_DOCUMENT_OBJECTS) {
+        throw new Error(`На доске может быть не более ${MAX_DOCUMENT_OBJECTS} объектов.`);
     }
     const ids = new Set();
     function walk(value, depth = 0) {
@@ -133,15 +142,26 @@ export function validateImport(data) {
             throw new Error('Некорректные координаты в файле.');
         }
     }
-    for (const object of data.objects) {
+    for (const object of objects) {
         if (!object || !TYPES.has(object.type) || typeof object.id !== 'string' || !object.id.length || object.id.length > 80 || ids.has(object.id)) {
             throw new Error('Файл содержит некорректные объекты.');
         }
         ids.add(object.id);
         walk(object);
     }
+}
+
+export function validateImport(data) {
+    if (!data || data.schemaVersion !== 1 || !Array.isArray(data.objects)) {
+        throw new Error('Выберите JSON-файл доски, сохранённый через «Экспорт».');
+    }
+    validateBoardObjects(data.objects);
     if (typeof data.title !== 'string' || !data.title.trim() || data.title.length > 100) {
         throw new Error('Некорректное название доски.');
     }
-    return { schemaVersion: 1, title: data.title.trim(), objects: data.objects, revision: 0 };
+    const document = { schemaVersion: 1, title: data.title.trim(), objects: data.objects, revision: 0 };
+    if (new TextEncoder().encode(JSON.stringify(document)).length > MAX_DOCUMENT_BYTES) {
+        throw new Error(`Доска превышает ограничение в ${MAX_DOCUMENT_MIB} МБ.`);
+    }
+    return document;
 }

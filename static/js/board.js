@@ -2,6 +2,7 @@
 import { applyMutation, diff, EMPTY_DOCUMENT, hasChanges, History, mutationFromChange, SERIALIZED_PROPERTIES, uid } from './document.js';
 import { readPreference, writePreference } from './storage.js';
 import { registerStickyNote } from './sticky-note.js';
+import { MAX_DOCUMENT_OBJECTS } from './limits.js';
 
 const TEXT_TYPES = new Set(['text', 'i-text', 'textbox', 'sticky-note']);
 const SHAPE_TOOLS = new Set(['rect', 'ellipse', 'line']);
@@ -75,35 +76,73 @@ export class BoardEditor {
         this.canvas.requestRenderAll();
     }
 
-    async load(document) {
-        const current = this.snapshot();
-        if (!hasChanges(diff(current, document))) {
+    async load(document, { incremental = false } = {}) {
+        const current = incremental ? this.baseline : this.snapshot();
+        const change = diff(current, document);
+        if (!change.changes.length) {
             this.baseline.revision = document.revision;
+            if (change.title) {
+                this.title = document.title;
+                this.baseline = { ...this.baseline, title: this.title };
+                this.emitUI();
+            }
             return;
         }
         this.loading = true;
         this.canvas.discardActiveObject();
         try {
-            await new Promise(resolve => this.canvas.loadFromJSON({ objects: document.objects }, resolve));
+            const patched = incremental && change.changes.length <= 64
+                ? await this.patchCanvas(document.objects, change.changes) : null;
+            if (patched === null) {
+                await new Promise(resolve => this.canvas.loadFromJSON({ objects: document.objects }, resolve));
+            }
             this.title = document.title;
-            this.baseline = this.snapshot();
+            this.baseline = patched === null ? this.snapshot() : { ...document, objects: patched };
             this.baseline.revision = document.revision;
             this.configureMode();
             this.canvas.requestRenderAll();
         } finally {
             this.loading = false;
             this.emitUI();
+            this.onIdle?.();
         }
     }
 
-    commit({ history = true } = {}) {
+    async patchCanvas(objects, changes) {
+        const changed = new Set(changes.map(item => item.id));
+        const existing = this.canvas.getObjects();
+        const unchanged = existing.filter(object => !changed.has(object.id));
+        const remaining = objects.filter(object => !changed.has(object.id));
+        if (unchanged.length !== remaining.length || unchanged.some((object, i) => object.id !== remaining[i].id)) {
+            return null;
+        }
+
+        const upsert = changes.flatMap(item => item.after ? [item.after] : []);
+        const loaded = await new Promise(resolve => fabric.util.enlivenObjects(upsert, resolve));
+        const byId = new Map(loaded.map(object => [object.id, object]));
+        this.canvas.remove(...existing.filter(object => changed.has(object.id)));
+        const serialized = [];
+        for (const object of objects) {
+            const replacement = byId.get(object.id);
+            if (replacement) {
+                this.canvas.insertAt(replacement, serialized.length, false);
+                serialized.push(replacement.toObject(SERIALIZED_PROPERTIES));
+            } else if (!changed.has(object.id)) serialized.push(object);
+        }
+        return serialized;
+    }
+
+    commit({ history = true, textObject = null } = {}) {
         if (this.loading) return;
-        const next = this.snapshot();
+        const next = textObject && this.baseline.objects.some(object => object.id === textObject.id)
+            ? { ...this.baseline, objects: this.baseline.objects.map(object =>
+                object.id === textObject.id ? textObject.toObject(SERIALIZED_PROPERTIES) : object) }
+            : this.snapshot();
         const change = diff(this.baseline, next);
         if (hasChanges(change)) {
             if (history) this.history.record(change);
             this.baseline = next;
-            this.onChange(mutationFromChange(change), next);
+            this.onChange(mutationFromChange(change));
         }
         this.canvas.requestRenderAll();
         this.emitUI();
@@ -123,7 +162,7 @@ export class BoardEditor {
         if (!mutation) return;
         const next = applyMutation(this.snapshot(), mutation);
         await this.load(next);
-        this.onChange(mutation, this.snapshot());
+        this.onChange(mutation);
         this.emitUI();
     }
 
@@ -179,7 +218,7 @@ export class BoardEditor {
         this.canvas.on('text:editing:entered', () => {
             if (!this.editBase) this.editBase = this.snapshot();
         });
-        this.canvas.on('text:changed', () => this.commit({ history: false }));
+        this.canvas.on('text:changed', ({ target }) => this.commit({ history: false, textObject: target }));
         this.canvas.on('text:editing:exited', ({ target }) => {
             if (!this.editBase || this.loading) return;
             if (!target.text.trim()) this.canvas.remove(target);
@@ -369,7 +408,9 @@ export class BoardEditor {
 
     async pasteObjects(objects) {
         if (this.busy || !objects.length) return;
-        if (this.canvas.size() + objects.length > 3000) throw new Error('На доске может быть не более 3000 объектов.');
+        if (this.canvas.size() + objects.length > MAX_DOCUMENT_OBJECTS) {
+            throw new Error(`На доске может быть не более ${MAX_DOCUMENT_OBJECTS} объектов.`);
+        }
         const copies = await new Promise(resolve => fabric.util.enlivenObjects(objects, resolve));
         this.setMode('select');
         this.canvas.discardActiveObject();
@@ -412,9 +453,9 @@ export class BoardEditor {
         // New IDs make importing the same export an independent, undoable action.
         const next = { ...document, objects: document.objects.map((object, index) => ({ ...object, id: uid(), order: index })) };
         await this.load(next);
-        const change = diff(previous, this.snapshot());
+        const change = diff(previous, this.baseline);
         this.history.record(change);
-        this.onChange(mutationFromChange(change), this.snapshot());
+        this.onChange(mutationFromChange(change));
         this.fit();
         this.emitUI();
     }

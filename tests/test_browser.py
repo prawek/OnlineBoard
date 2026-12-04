@@ -15,6 +15,7 @@ import unittest
 import urllib.error
 import urllib.request
 import uuid
+import zlib
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
@@ -244,6 +245,59 @@ class BrowserTest(unittest.TestCase):
         page.reload()
         expect(page.locator('#busy-overlay')).to_be_hidden()
         expect(page.locator('html')).to_have_attribute('data-theme', 'dark')
+
+    def test_large_import_saves_and_opens_for_second_client(self):
+        page = self.page
+        self.text('До импорта')
+        self.saved()
+        pixel = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=')
+        # A valid PNG with a large text chunk keeps the fixture small on disk.
+        metadata = b'tEXtComment\0' + b'x' * 1024 * 1024
+        chunk = (len(metadata) - 4).to_bytes(4, 'big') + metadata + zlib.crc32(metadata).to_bytes(4, 'big')
+        src = 'data:image/png;base64,' + base64.b64encode(pixel[:-12] + chunk + pixel[-12:]).decode()
+        title = 'Большая доска'
+        objects = [{'id': f'img-{i}', 'type': 'image', 'src': src, 'left': 100 * i, 'top': 100} for i in range(6)]
+        exported = json.dumps({'schemaVersion': 1, 'title': title, 'objects': objects}).encode()
+        self.assertGreater(len(exported), 6 * 1024 * 1024)
+        page.locator('#board-upload').set_input_files({'name': 'large.json', 'mimeType': 'application/json', 'buffer': exported})
+        page.locator('#confirm-accept').click()
+        expect(page.locator('#board-title')).to_have_value(title)
+        expect(page.locator('#save-status')).to_have_attribute('data-state', 'saved', timeout=20000)
+
+        other = self.context.new_page()
+        try:
+            self.open(other)
+            expect(other.locator('#board-title')).to_have_value(title)
+            other.keyboard.press('Control+a')
+            expect(other.locator('#tool-name')).to_have_text('Выбрано: 6')
+            with other.expect_response(lambda response: response.request.method == 'PATCH') as saved:
+                other.locator('#board-title').fill('Новый заголовок')
+                other.locator('#board-title').press('Enter')
+            self.assertEqual(set(saved.value.json()), {'revision'})
+            expect(page.locator('#board-title')).to_have_value('Новый заголовок', timeout=3000)
+        finally:
+            other.close()
+
+    def test_remote_change_received_during_typing_is_shown_on_exit(self):
+        page = self.page
+        page.locator('[data-tool="text"]').click()
+        page.mouse.click(400, 300)
+        page.keyboard.insert_text('Пишу заметку')
+        self.saved()
+        title = 'Заголовок от второго клиента'
+        with page.expect_response(lambda response: response.request.method == 'GET'
+                                  and response.request.headers.get('x-board-since')
+                                  and response.status == 200, timeout=3000) as received:
+            api('PATCH', {'clientId': 'other', 'mutationId': str(uuid.uuid4()), 'title': title})
+        self.assertEqual(received.value.json()['changes'][-1]['title'], title)
+        page.wait_for_function('''expected => {
+            const key = 'online-board:recovery:' + sessionStorage.getItem('online-board:client');
+            return JSON.parse(localStorage.getItem(key))?.document.title === expected;
+        }''', arg=title)
+        expect(page.locator('#board-title')).to_have_value('Моя доска')
+        page.keyboard.press('Escape')
+        expect(page.locator('#board-title')).to_have_value(title)
+        self.assertEqual(api()['objects'][0]['text'], 'Пишу заметку')
 
     def test_mobile_layout_and_touch_navigation(self):
         context = self.browser.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, device_scale_factor=1)
