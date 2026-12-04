@@ -6,6 +6,8 @@
   "engines": { "node": ">=22" },
   "scripts": {
     "build": "node scripts/build.mjs",
+    "build:onreza": "node scripts/build.mjs --onreza && npm ci --omit=dev --prefix dist-onreza",
+    "start": "node scripts/start.mjs",
     "dev": "node --env-file-if-exists=.env scripts/dev.mjs",
     "db:migrate": "node --env-file-if-exists=.env scripts/migrate.mjs",
     "test": "node --test tests/*.test.mjs"

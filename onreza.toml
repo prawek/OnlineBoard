@@ -1,0 +1,12 @@
+[build]
+command = "npm run build:onreza"
+output_directory = "dist-onreza"
+
+[deploy]
+compute = "process"
+runtime = "node"
+entry = "scripts/start.mjs"
+args = []
+
+[env.declarations]
+DATABASE_URL = "sensitive"
