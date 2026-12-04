@@ -1,0 +1,6 @@
+[build]
+command = "npm run build:onreza"
+output_dirs = ["dist-onreza"]
+
+[env.declarations]
+DATABASE_URL = "sensitive"

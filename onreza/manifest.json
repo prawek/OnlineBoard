@@ -1,0 +1,25 @@
+{
+  "version": 2,
+  "layers": [
+    {
+      "name": "server",
+      "target": "COMPUTE",
+      "directory": "runtime",
+      "entry": "scripts/start.mjs",
+      "runtime": {
+        "network": {
+          "schemaVersion": "COMPUTE_NETWORK_V1",
+          "exposure": "PUBLIC",
+          "ports": [
+            { "name": "http", "protocol": "http", "port": 3000, "binding": "primary" }
+          ],
+          "readiness": { "protocol": "tcp", "port": "http" },
+          "allowFrom": []
+        }
+      }
+    }
+  ],
+  "routes": [
+    { "pattern": "^/.*$", "layer": "server" }
+  ]
+}
